@@ -29,7 +29,7 @@
 
 <div class="cover" bind:this={frame} aria-hidden="true">
   {#if paged}
-    <PdfPages {paged} look={looks.look(undefined)} />
+    <PdfPages {paged} look={looks.look(undefined)} clipped />
   {:else}
     <div class="blank small muted">{progress === "done" ? "No pages yet" : "Drawing the first page…"}</div>
   {/if}
