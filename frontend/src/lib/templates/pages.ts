@@ -4,8 +4,10 @@
 // gets landscape pages of its own; no rule ever leaves an empty page. Sections are
 // numbered (1, 1.1, 2; an unnumbered section takes no number and the ones inside it
 // count on with those around it) and tables and figures counted in reading order,
-// those in columns too (column by column), only what's printed. Long content flowing onto more pages is the renderer's job; the preview
-// flags a page that runs over. shared/pages/cases.json holds the rules for both.
+// those in columns too (column by column), only what's printed. shared/pages/cases.json
+// holds the rules for both. What doesn't fit a page goes on to further pages: the
+// renderer does that for the PDF, and flow.ts for the preview, from how the pages
+// measure in the browser.
 
 import type { Shown } from "./preview";
 

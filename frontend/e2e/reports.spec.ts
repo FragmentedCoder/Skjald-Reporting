@@ -31,7 +31,7 @@ const CONTENT = {
     ] },
   ],
   layout: [{ id: "b_summary", kind: "section", title: "Summary", new_page: false,
-    blocks: [{ id: "b_checked", kind: "answer", question: "q_checked" }] }],
+    blocks: [{ id: "b_checked", kind: "answer", question: "q_checked" }, { id: "b_disks", kind: "answer", question: "q_disks" }] }],
 };
 
 interface Created {
@@ -186,6 +186,29 @@ test("a report is started, written by two technicians in steps of their own, che
   await expect(password.locator("input")).toHaveCount(0);
   await expect(runa.page.getByText(SECRET)).toHaveCount(0);
   expect(await runa.page.content()).not.toContain(SECRET);
+
+  // More disks than a page holds: the preview continues them on a second page, under
+  // the header row again, every row on one page or the other, and no page runs over.
+  for (let row = 2; row <= 40; row++) {
+    await form(runa.page).getByRole("button", { name: "Add a row" }).click();
+    await form(runa.page).getByRole("textbox", { name: `Serial, row ${row}` }).fill(`WD-${5000 + row}`);
+  }
+  await saved(runa.page);
+  await expect(preview(runa.page).getByRole("region", { name: /^Page \d+ of \d+$/ })).toHaveCount(2);
+  const firstPage = preview(runa.page).getByRole("region", { name: "Page 1 of 2" });
+  const secondPage = preview(runa.page).getByRole("region", { name: "Page 2 of 2" });
+  await expect(firstPage.getByRole("columnheader", { name: "Serial" })).toBeVisible();
+  await expect(secondPage.getByRole("columnheader", { name: "Serial" })).toBeVisible();
+  await expect(firstPage.getByRole("cell", { name: "WD-4471" })).toBeVisible();
+  await expect(secondPage.getByRole("cell", { name: "WD-5040" })).toBeVisible();
+  await expect(preview(runa.page).getByRole("row")).toHaveCount(42);
+  await expect(firstPage.getByText("Page 1: First page")).toBeVisible();
+  await expect(secondPage.getByText("Page 2: Continues page 1")).toBeVisible();
+  await expect(preview(runa.page).getByText("runs over")).toHaveCount(0);
+  await shot(runa.page, "2b-second-page");
+  // The second page as the reader finds it, scrolled to in the preview's own pane.
+  await secondPage.evaluate((sheet) => sheet.scrollIntoView({ block: "start" }));
+  await runa.page.screenshot({ path: "e2e-results/screens/reports-2c-continued.png" });
 
   // The project's list of reports, as the second technician finds it.
   const vigga = await signedIn(browser, "e2e-writer");
