@@ -22,43 +22,61 @@ export function cellProblem(column: Column, value: unknown): string | null {
   return checkAnswer(column.type, settingsOf(column.type, column.settings ?? {}), value);
 }
 
-/** What's wrong with the answer, or null: the first problem, said so it can stand in a list. */
-export function answerProblem(question: Pick<Question, "type" | "settings">, value: unknown): string | null {
+/**
+ * Everything wrong with the answer, each said so it can stand in a list: for rows, how
+ * many there are and then every cell that needs fixing, row by row. Other questions
+ * have one problem at most.
+ */
+export function answerProblems(question: Pick<Question, "type" | "settings">, value: unknown): string[] {
   const s = settingsOf(question.type, question.settings);
+  const one = (problem: string | null) => (problem ? [problem] : []);
   switch (question.type) {
     case "cvss":
-      return checkAnswer("cvss", s, (value as { vector?: string } | null | undefined)?.vector ?? "");
+      return one(checkAnswer("cvss", s, (value as { vector?: string } | null | undefined)?.vector ?? ""));
     case "multi_select": {
-      if (!Array.isArray(value)) return null;
+      if (!Array.isArray(value)) return [];
       const [fewest, most] = [s.min_selected as number | null, s.max_selected as number | null];
-      if (fewest !== null && fewest !== undefined && value.length < fewest) return `Choose at least ${fewest}.`;
-      if (most !== null && most !== undefined && value.length > most) return `Choose at most ${most}.`;
-      return null;
+      if (fewest !== null && fewest !== undefined && value.length < fewest) return [`Choose at least ${fewest}.`];
+      if (most !== null && most !== undefined && value.length > most) return [`Choose at most ${most}.`];
+      return [];
     }
     case "repeating":
     case "table": {
       const columns = (s.columns ?? []) as Column[];
       const rows = Array.isArray(value) ? (value as (Record<string, unknown> | null)[]) : [];
       const fixed = question.type === "table" ? ((s.rows ?? []) as { label: string }[]) : null;
+      const problems: string[] = [];
       if (!fixed) {
         const fewest = Number(s.min_rows ?? 0);
-        if (rows.length < fewest) return `Add at least ${several(fewest, "row")}.`;
-        if (rows.length > Number(s.max_rows ?? 100)) return `Keep it to ${several(Number(s.max_rows ?? 100), "row")}.`;
+        if (rows.length < fewest) problems.push(`Add at least ${several(fewest, "row")}.`);
+        if (rows.length > Number(s.max_rows ?? 100)) problems.push(`Keep it to ${several(Number(s.max_rows ?? 100), "row")}.`);
       }
       // A table's rows are all there to fill in, written or not; a group's are the ones added.
       const count = fixed ? fixed.length : rows.length;
       for (let r = 0; r < count; r++) {
         for (const column of columns) {
           const problem = cellProblem(column, rows[r]?.[column.key]);
-          if (problem) return `${fixed ? fixed[r].label || `Row ${r + 1}` : `Row ${r + 1}`}, ${column.label}: ${problem}`;
+          if (problem) problems.push(`${fixed ? fixed[r].label || `Row ${r + 1}` : `Row ${r + 1}`}, ${column.label}: ${problem}`);
         }
       }
-      return null;
+      return problems;
     }
     default:
-      return checkAnswer(question.type, s, value);
+      return one(checkAnswer(question.type, s, value));
   }
 }
+
+/** What's wrong with the answer, or null: the first of its problems, for under its field. */
+export function answerProblem(question: Pick<Question, "type" | "settings">, value: unknown): string | null {
+  return answerProblems(question, value)[0] ?? null;
+}
+
+/**
+ * How many of one question's problems the list of what's missing names. A group of
+ * hundreds of rows with a column left empty would otherwise be hundreds of lines; past
+ * this many, one more line says how many are left.
+ */
+export const LISTED_PER_QUESTION = 20;
 
 /** One thing that keeps a report from going for review: where it is, and what to say. */
 export interface Missing {
@@ -71,9 +89,10 @@ export interface Missing {
 /**
  * Everything that would keep a report from going for review, in the form's order. Only
  * questions that are shown, on steps that are shown, and that ask something count; a
- * question not answered yet counts as what it starts as. Each says its own problem
- * (answerProblem), else what its rule says ("valid_when"), else that it's required and
- * empty.
+ * question not answered yet counts as what it starts as. Each says its own problems,
+ * every one of them (answerProblems: each cell of each row is a line of its own, up to
+ * LISTED_PER_QUESTION), else what its rule says ("valid_when"), else that it's required
+ * and empty.
  *
  * model: what the form works out for these answers (preview.ts); answers: by question
  * ID, as they're kept.
@@ -96,7 +115,14 @@ export function missingAnswers(
       const empty = value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length)
         || (q.type === "cvss" && !(value as { vector?: string } | null)?.vector) || (q.type === "signature" && !signed(value));
       // What the field itself says: its own check, how many are chosen, the rows and their cells.
-      const message = answerProblem(q, value) ?? invalid.get(q.id) ?? (required.has(q.id) && empty ? "is required." : null);
+      const problems = answerProblems(q, value);
+      if (problems.length) {
+        for (const message of problems.slice(0, LISTED_PER_QUESTION)) found.push({ step: step.id, question: q.id, message });
+        const more = problems.length - LISTED_PER_QUESTION;
+        if (more > 0) found.push({ step: step.id, question: q.id, message: `${more} more to fix in these rows.` });
+        continue;
+      }
+      const message = invalid.get(q.id) ?? (required.has(q.id) && empty ? "is required." : null);
       if (message) found.push({ step: step.id, question: q.id, message });
     }
   }

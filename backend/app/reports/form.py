@@ -357,30 +357,37 @@ def cell_problem(column: Mapping[str, Any], value: Any) -> str | None:
     return _check(column["type"], column["settings"], value)
 
 
-def answer_problem(question: Question, value: Any) -> str | None:
-    """What's wrong with the answer, or None: the first problem, said so it can stand
-    in a list (formChecks.ts answerProblem, in the same words)."""
+def answer_problems(question: Question, value: Any) -> list[str]:
+    """Everything wrong with the answer, each said so it can stand in a list: for rows,
+    how many there are and then every cell that needs fixing, row by row. Other
+    questions have one problem at most (formChecks.ts answerProblems, in the same
+    words)."""
     kind, s = question.type, question.settings
+
+    def one(problem: str | None) -> list[str]:
+        return [problem] if problem else []
+
     if kind == "cvss":
         vector = value.get("vector") if isinstance(value, dict) else None
-        return _check("cvss", s, "" if vector is None else vector)
+        return one(_check("cvss", s, "" if vector is None else vector))
     if kind == "multi_select":
         if not isinstance(value, list):
-            return None
+            return []
         fewest, most = s["min_selected"], s["max_selected"]
         if fewest is not None and len(value) < fewest:
-            return f"Choose at least {fewest}."
+            return [f"Choose at least {fewest}."]
         if most is not None and len(value) > most:
-            return f"Choose at most {most}."
-        return None
+            return [f"Choose at most {most}."]
+        return []
     if kind in _LISTS:
         rows = value if isinstance(value, list) else []
         fixed = s["rows"] if kind == "table" else None
+        problems: list[str] = []
         if fixed is None:
             if len(rows) < s["min_rows"]:
-                return f"Add at least {_several(s['min_rows'], 'row')}."
+                problems.append(f"Add at least {_several(s['min_rows'], 'row')}.")
             if len(rows) > s["max_rows"]:
-                return f"Keep it to {_several(s['max_rows'], 'row')}."
+                problems.append(f"Keep it to {_several(s['max_rows'], 'row')}.")
         # A table's rows are all there to fill in, written or not; a group's are the
         # ones added.
         for r in range(len(rows) if fixed is None else len(fixed)):
@@ -390,9 +397,20 @@ def answer_problem(question: Question, value: Any) -> str | None:
                     column, row.get(column["key"]) if isinstance(row, dict) else None)
                 if problem:
                     name = (fixed[r]["label"] if fixed is not None else "") or f"Row {r + 1}"
-                    return f"{name}, {column['label']}: {problem}"
-        return None
-    return _check(kind, s, value)
+                    problems.append(f"{name}, {column['label']}: {problem}")
+        return problems
+    return one(_check(kind, s, value))
+
+
+def answer_problem(question: Question, value: Any) -> str | None:
+    """What's wrong with the answer, or None: the first of its problems."""
+    problems = answer_problems(question, value)
+    return problems[0] if problems else None
+
+
+# How many of one question's problems the list of what's missing names; past it, one
+# more line says how many are left (formChecks.ts LISTED_PER_QUESTION).
+LISTED_PER_QUESTION = 20
 
 
 # Start values and what a value prints as
@@ -629,9 +647,15 @@ def evaluate(
             if q.id in unseen or not FIELD_TYPES[q.type].asks or q.type == "calculated":
                 continue
             answer = given[q.id] if q.id in given else defaults.get(q.id)
-            message = answer_problem(q, answer)
-            if message is None:
-                message = invalid.get(q.id)
+            problems = answer_problems(q, answer)
+            if problems:
+                missing += [Missing(step.id, q.id, problem)
+                            for problem in problems[:LISTED_PER_QUESTION]]
+                more = len(problems) - LISTED_PER_QUESTION
+                if more > 0:
+                    missing.append(Missing(step.id, q.id, f"{more} more to fix in these rows."))
+                continue
+            message = invalid.get(q.id)
             if message is None and q.id in needed_now and _empty(q, answer):
                 message = REQUIRED
             if message is not None:
