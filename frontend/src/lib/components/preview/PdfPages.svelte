@@ -105,7 +105,14 @@
   let known = $state.raw<{ sizes: PageSize[]; columns: Record<string, number[]> } | null>(null);
   let measuring = $state(false);
   let over = $state.raw<boolean[]>([]);
-  const drawn = $derived(clipped || measuring || !known ? flow(paged) : flow(paged, known.sizes));
+  // Pages worked out anew while something is dragged wait for the drop: a page gone
+  // from under the drag would never hear that it ended.
+  let held = $state.raw<Paged | null>(null);
+  $effect(() => {
+    if (!busy) held = paged;
+  });
+  const source = $derived(busy && held ? held : paged);
+  const drawn = $derived(clipped || measuring || !known ? flow(source) : flow(source, known.sizes));
   const total = $derived(drawn.pages.length);
 
   const entriesOf = (p: number): Entry[] => dragging[p] ?? drawn.pages[p].items.map((placed) => ({ id: placed.key, placed }));
@@ -154,13 +161,14 @@
     onplace("palette" in dropped ? { add: dropped.kind } : { move: blockOf(dropped) }, at);
   }
 
-  // A page's text area: where it starts on the screen, and how tall it is.
+  // A page's text area: where it starts on the screen, and how tall it is. What's cut
+  // off at its foot can still be scrolled to (by the keyboard's focus, or a selection).
   const bodies = () => [...(root?.querySelectorAll<HTMLElement>(":scope > .sheet > .paper > .body") ?? [])];
   function area(body: HTMLElement) {
     const box = body.getBoundingClientRect();
     const style = getComputedStyle(body);
     const [above, below] = [parseFloat(style.paddingTop) || 0, parseFloat(style.paddingBottom) || 0];
-    return { top: box.top + above, room: box.height - above - below };
+    return { top: box.top + above - body.scrollTop, room: box.height - above - below };
   }
 
   // The pages as drawn, measured: each block, a table's header row and rows, a text's
@@ -214,12 +222,12 @@
   const FITS = 0.5; // What ends this little past the foot of the text area still fits: sizes are fractions of pixels.
   const OVER = 2; // Further past it than this, a page runs over.
   const ROUNDS = 4; // How many times the pages are drawn and checked before they're left as they are.
-  const RETRIES = 5; // How many times sizes that change by themselves get the pages settled again.
+  const AGAIN = 40; // How many times sizes that change by themselves get the same pages settled again.
   const AGAIN_MS = 120;
 
   let wanted = $state(0);
   let answered = 0;
-  let retries = RETRIES;
+  let asked: string[] = [];
   let places = "";
   let settledAt = { width: 0, height: 0 };
   let observer: ResizeObserver | undefined;
@@ -276,17 +284,20 @@
 
   // Something changed size by itself: a picture or a font arrived, or the window is
   // another width. A moment later, if anything has changed place, the pages are settled
-  // again. A new width is a new start; otherwise only so many times, so that something
-  // that never comes to rest can't keep the pages moving.
+  // again. Not when they have been settled from this very state before, at this width
+  // and with these pages (and not for ever): something that never comes to rest can't
+  // keep the pages moving.
   function lookAgain() {
     clearTimeout(later);
     later = setTimeout(() => {
-      if (!root || busy || placesNow() === places) return;
-      if (Math.abs(root.getBoundingClientRect().width - settledAt.width) > 0.5) retries = RETRIES;
-      else if (retries-- <= 0) {
+      const now = placesNow();
+      if (!root || busy || now === places) return;
+      if (Math.abs(root.getBoundingClientRect().width - settledAt.width) > 0.5) asked = [];
+      if (asked.includes(now) || asked.length >= AGAIN) {
         over = past().map((by) => by > OVER);
         return;
       }
+      asked.push(now);
       wanted++;
     }, AGAIN_MS);
   }
@@ -295,7 +306,7 @@
     // Everything that can change how much room things take.
     void [paged, look, language, reportNumber, classification, company, unsigned, clipped];
     untrack(() => {
-      retries = RETRIES;
+      asked = [];
       wanted++;
     });
   });
@@ -615,7 +626,7 @@
         <div class="watermark" aria-hidden="true">DRAFT</div>
       </div>
       <p class="why small">
-        Page {p + 1}: {page.reason}{#if over[p]}<span class="over">{" · runs over: something here is taller than a page and can't be divided. The PDF continues it on the next page"}</span>{/if}
+        Page {p + 1}: {page.reason}{#if over[p]}<span class="over">· runs over: something here doesn't fit a page and can't be divided. The PDF continues it on the next page</span>{/if}
       </p>
     </section>
   {:else}
@@ -734,7 +745,9 @@
     margin: var(--space-1) 0 0;
     color: var(--text-muted);
   }
+  /* The space before it: one typed at the start of the element isn't kept. */
   .over {
+    margin-left: 0.3em;
     color: var(--warning-text);
     font-weight: 600;
   }
