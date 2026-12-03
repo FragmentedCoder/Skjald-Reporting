@@ -206,6 +206,9 @@ test("a report is started, written by two technicians in steps of their own, che
   await expect(secondPage.getByText("Page 2: Continues page 1")).toBeVisible();
   await expect(preview(runa.page).getByText("runs over")).toHaveCount(0);
   await shot(runa.page, "2b-second-page");
+  // The second page as the reader finds it, scrolled to in the preview's own pane.
+  await secondPage.evaluate((sheet) => sheet.scrollIntoView({ block: "start" }));
+  await runa.page.screenshot({ path: "e2e-results/screens/reports-2c-continued.png" });
 
   // The project's list of reports, as the second technician finds it.
   const vigga = await signedIn(browser, "e2e-writer");
