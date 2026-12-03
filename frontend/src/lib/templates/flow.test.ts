@@ -158,8 +158,15 @@ describe("flowing onto further pages", () => {
     expect(titled.pages.map((page) => page.over)).toEqual([false, true, false]);
     // However little room there is, every page takes something.
     const tiny = flow(paginate([heading("h"), text("a"), text("b")]), [column(5, [15, 30, 30])]);
-    expect(shape(tiny)).toEqual([["h", "a"], ["b"]]);
-    expect(tiny.pages.map((page) => page.over)).toEqual([true, true]);
+    expect(shape(tiny)).toEqual([["h"], ["a"], ["b"]]);
+    expect(tiny.pages.map((page) => page.over)).toEqual([true, true, true]);
+  });
+
+  it("breaks a run of titles longer than a page where the page ends", () => {
+    const titles = Array.from({ length: 9 }, (_, i) => heading(`h${i}`));
+    const flowed = flow(paginate([...titles, text("a")]), [column(100, [...Array(9).fill(30), 10])]);
+    expect(shape(flowed)).toEqual([["h0", "h1", "h2"], ["h3", "h4", "h5"], ["h6", "h7", "h8", "a"]]);
+    expect(flowed.pages.every((page) => !page.over)).toBe(true);
   });
 
   it("leaves a table row taller than a page on a page that runs over, under the header row", () => {
@@ -186,6 +193,16 @@ describe("flowing onto further pages", () => {
     expect(shape(flowed)).toEqual([["a", "long 0-1"], ["long 1-3"], ["long 3-5", "b"]]);
     expect(flowed.pages.every((page) => !page.over)).toBe(true);
     expect(flowed.pages.flatMap((page) => page.items.map((item) => item.key))).toEqual(["a", "long", "long+1", "long+3", "b"]);
+    // Shorter than a page, but not under the heading it goes with: divided too, and nothing runs over.
+    const titled = paginate([text("a"), heading("h"), long]);
+    const under = column(100, [50, 15, 90]);
+    under.items[2] = withPieces(under.items[2], [30, 20, 10, 10, 20]);
+    const below = flow(titled, [under]);
+    expect(shape(below)).toEqual([["a", "h", "long 0-1"], ["long 1-5"]]);
+    expect(below.pages.every((page) => !page.over)).toBe(true);
+    const top = column(100, [15, 90]);
+    top.items[1] = withPieces(top.items[1], [30, 20, 10, 10, 20]);
+    expect(shape(flow(paginate([heading("h"), long]), [top]))).toEqual([["h", "long 0-4"], ["long 4-5"]]);
     // An answer's long text too, its question with the first part.
     const asked = paginate([answer("notes", { rich: { type: "doc", content: [paragraph("one"), paragraph("two"), paragraph("three")] } })]);
     const notes = column(100, [200]);

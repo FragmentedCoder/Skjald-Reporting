@@ -6,11 +6,12 @@
 // A block that doesn't fit the rest of its page moves to the next, with all that
 // follows it. A table goes on by whole rows, with its header row again on each page
 // and its caption with its first part. A section's title or a heading is never the
-// last thing on a page: it moves on with what follows it. A text taller than a whole
-// page is divided between its paragraphs and list items. What can't be divided and is
-// taller than a page (an image, a callout, the signatures, one long paragraph, one
-// table row) stays on a page that runs over, and what follows it starts the next. A
-// page always takes at least one thing, so nothing is moved on for ever.
+// last thing on a page: it moves on with what follows it. A text that no page could
+// hold whole, under the titles it goes with, is divided between its paragraphs and list
+// items. What can't be divided and is taller than a page (an image, a callout, the
+// signatures, one long paragraph, one table row), by itself or with the titles above
+// it, stays on a page that runs over, and what follows it starts the next. A page
+// always takes at least one thing, so nothing is moved on for ever.
 
 import type { Contents, Page, Paged, Placed } from "./pages";
 import type { Grid, Shown } from "./preview";
@@ -117,10 +118,14 @@ interface Unit {
   head: number;
 }
 
+const isTitle = (block: Shown) => block.kind === "section" || block.kind === "heading";
+
 // A page's units, or null when its sizes were taken with other rows in a table than it
 // has now: they are another page's sizes then.
 function unitsOf(page: Page, size: PageSize): Unit[] | null {
   const units: Unit[] = [];
+  // Where a page would start that began with the titles just above the block in hand.
+  let titlesFrom = 0;
   for (const [item, placed] of page.items.entries()) {
     const { block } = placed;
     const measured = size.items[item];
@@ -132,11 +137,13 @@ function unitsOf(page: Page, size: PageSize): Unit[] | null {
     if (table && rows > 1) {
       // The first row has the caption or the question and the header row with it.
       table.rows.forEach((bottom, part) => units.push({ item, part, bottom: part === rows - 1 ? measured.bottom : bottom, title: false, head: part ? table.head - table.top : 0 }));
-    } else if (text && parts.length > 1 && parts.length === pieceCount(text) && measured.bottom - measured.top > size.room) {
+    } else if (text && parts.length > 1 && parts.length === pieceCount(text) && measured.bottom - titlesFrom > size.room) {
+      // A text is divided only if no page could hold it whole, under the titles it goes with.
       parts.forEach((piece, part) => units.push({ item, part, bottom: part === parts.length - 1 ? measured.bottom : piece.bottom, title: false, head: 0 }));
     } else {
-      units.push({ item, part: 0, bottom: measured.bottom, title: block.kind === "section" || block.kind === "heading", head: 0 });
+      units.push({ item, part: 0, bottom: measured.bottom, title: isTitle(block), head: 0 });
     }
+    if (!isTitle(block)) titlesFrom = measured.bottom;
   }
   return units;
 }
@@ -157,13 +164,13 @@ function cut(units: Unit[], room: number): { from: number; to: number; over: boo
       // Titles just before what doesn't fit go on with it.
       let moved = to;
       while (moved > from && units[moved - 1].title) moved--;
-      // With nothing else before it on the page, it stays, and the page runs over. If
-      // it's a title itself, what follows it stays with it.
-      over = moved === from;
-      if (over) {
-        do to++;
-        while (to < units.length && units[to - 1].title);
-      } else to = moved;
+      if (moved > from) to = moved;
+      else if (to === from || !units[to].title) {
+        // With nothing before it on the page, or only its titles, it stays, and the page runs over.
+        over = true;
+        to++;
+      }
+      // Otherwise the page holds nothing but titles, and this is one more: it starts the next.
     }
     pages.push({ from, to, over });
     if (to < units.length) start = units[to - 1].bottom - units[to].head;
