@@ -7,6 +7,8 @@
 export const LOCAL_PHOTO = "local-photo:";
 
 const photos = new Map<string, File>();
+// How large each was drawn: a canvas made again for it takes that room at once.
+const drawn = new Map<string, { width: number; height: number }>();
 let count = 0;
 
 /** Keeps a chosen photo, and gives the name the answer holds for it. */
@@ -24,12 +26,15 @@ export function drawPhoto(canvas: HTMLCanvasElement, name: string) {
   const draw = async (which: string) => {
     const file = photos.get(which);
     if (!file) return;
+    const before = drawn.get(which);
+    if (before && (canvas.width !== before.width || canvas.height !== before.height)) [canvas.width, canvas.height] = [before.width, before.height];
     try {
       const bitmap = await createImageBitmap(file);
       if (which !== wanted) return bitmap.close();
       const scale = Math.min(1, 1600 / bitmap.width);
       canvas.width = Math.max(1, Math.round(bitmap.width * scale));
       canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      drawn.set(which, { width: canvas.width, height: canvas.height });
       canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       bitmap.close();
     } catch {
