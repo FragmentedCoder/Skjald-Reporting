@@ -202,9 +202,12 @@ def test_rows_of_the_wrong_shape_are_read_cell_by_cell() -> None:
     assert state.values["rows"] == [blank] * 8
     assert [(type(c["port"]), type(c["hours"])) for c in state.values["rows"]] == [(int, float)] * 8
     assert state.values["week"] == [{"hours": 0.0}, {"hours": 8.0}]
-    # A cell that should hold a number says so; the rest are just empty.
-    assert {m.question: m.message for m in state.missing if m.question in ("q_rows", "q_week")} == {
-        "q_rows": "Row 1, Port: Enter a number.", "q_week": "Monday, Hours: Enter a number."}
+    # A cell that should hold a number says so, each one; the rest are just empty.
+    said = {q: [m.message for m in state.missing if m.question == q] for q in ("q_rows", "q_week")}
+    assert said["q_rows"][0] == "Row 1, Port: Enter a number."
+    assert said["q_week"] == ["Monday, Hours: Enter a number."]
+    assert all(message.endswith(": Enter a number.") for message in said["q_rows"])
+    assert len(said["q_rows"]) > 1
     # Anything but a list is no rows at all.
     for wrong in (5, "rows", {"0": {"host": "srv"}}, True):
         state = evaluate(content, {"q_rows": wrong, "q_week": wrong}, sample_context())

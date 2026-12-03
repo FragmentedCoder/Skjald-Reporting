@@ -4092,6 +4092,461 @@
     ],
     "errors": []
    }
+  },
+  {
+   "name": "every problem in a question's rows is listed, and past twenty they are counted",
+   "form": [
+    {
+     "id": "s_rows",
+     "title": "Rows",
+     "questions": [
+      {
+       "id": "q_items",
+       "key": "items",
+       "type": "repeating",
+       "label": "Items",
+       "required": true,
+       "settings": {
+        "min_rows": 3,
+        "columns": [
+         {
+          "key": "name",
+          "label": "Name",
+          "type": "text",
+          "required": true
+         },
+         {
+          "key": "port",
+          "label": "Port",
+          "type": "number",
+          "settings": {
+           "whole": true
+          }
+         },
+         {
+          "key": "level",
+          "label": "Level",
+          "type": "dropdown",
+          "required": true,
+          "settings": {
+           "options": [
+            {
+             "value": "low",
+             "label": "Low"
+            },
+            {
+             "value": "high",
+             "label": "High"
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "id": "q_week",
+       "key": "week",
+       "type": "table",
+       "label": "Week",
+       "settings": {
+        "rows": [
+         {
+          "key": "mon",
+          "label": "Monday"
+         },
+         {
+          "key": "tue",
+          "label": "Tuesday"
+         }
+        ],
+        "columns": [
+         {
+          "key": "hours",
+          "label": "Hours",
+          "type": "number",
+          "required": true
+         }
+        ]
+       }
+      },
+      {
+       "id": "q_many",
+       "key": "many",
+       "type": "repeating",
+       "label": "Many",
+       "settings": {
+        "columns": [
+         {
+          "key": "serial",
+          "label": "Serial",
+          "type": "text",
+          "required": true
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "s_other",
+     "title": "Other",
+     "questions": [
+      {
+       "id": "q_note",
+       "key": "note",
+       "type": "text",
+       "label": "Note",
+       "required": true
+      }
+     ]
+    }
+   ],
+   "answers": {
+    "q_items": [
+     {
+      "name": "srv-01",
+      "port": 80,
+      "level": null
+     },
+     {
+      "name": null,
+      "port": 2.5,
+      "level": "low"
+     }
+    ],
+    "q_week": [
+     {
+      "hours": null
+     }
+    ],
+    "q_many": [
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     },
+     {
+      "serial": null
+     }
+    ]
+   },
+   "expect": {
+    "hidden": [],
+    "required": [
+     "q_items",
+     "q_note"
+    ],
+    "invalid": {},
+    "values": {
+     "items": [
+      {
+       "name": "srv-01",
+       "port": 80,
+       "level": ""
+      },
+      {
+       "name": "",
+       "port": 2,
+       "level": "low"
+      }
+     ],
+     "week": [
+      {
+       "hours": 0.0
+      }
+     ],
+     "many": [
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      },
+      {
+       "serial": ""
+      }
+     ],
+     "note": null
+    },
+    "defaults": {},
+    "missing": [
+     {
+      "step": "s_rows",
+      "question": "q_items",
+      "message": "Add at least 3 rows."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_items",
+      "message": "Row 1, Level: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_items",
+      "message": "Row 2, Name: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_items",
+      "message": "Row 2, Port: Enter a whole number."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_week",
+      "message": "Monday, Hours: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_week",
+      "message": "Tuesday, Hours: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 1, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 2, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 3, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 4, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 5, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 6, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 7, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 8, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 9, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 10, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 11, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 12, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 13, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 14, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 15, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 16, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 17, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 18, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 19, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "Row 20, Serial: This is required."
+     },
+     {
+      "step": "s_rows",
+      "question": "q_many",
+      "message": "5 more to fix in these rows."
+     },
+     {
+      "step": "s_other",
+      "question": "q_note",
+      "message": "is required."
+     }
+    ],
+    "errors": []
+   }
   }
  ]
 }

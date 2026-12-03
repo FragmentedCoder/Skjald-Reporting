@@ -100,10 +100,15 @@
   let note = $state("");
   let changes = $state<Changes | null>(null);
   let busy = $state(false);
+  // The newest version when the dialog opened. Publishing loads the template again
+  // before the dialog closes, and for that moment the dialog must not turn into the
+  // one for the version after.
+  let versionBefore = $state<number | null>(null);
 
   async function openPublish() {
     note = "";
     changes = null;
+    versionBefore = draft.template?.latest_version ?? null;
     publishing = true;
     await draft.save();
     try {
@@ -258,13 +263,13 @@
   {/snippet}
 </Dialog>
 
-<Dialog bind:open={publishing} title="Publish version {(draft.template?.latest_version ?? 0) + 1}">
+<Dialog bind:open={publishing} title="Publish version {(versionBefore ?? 0) + 1}">
   <div class="stack">
     <p class="small">New reports use the published version, and it never changes. Reports already made keep the version they started with.</p>
-    {#if changes && draft.template?.latest_version !== null}
+    {#if changes && versionBefore !== null}
       {#if totalChanges}
         <div class="changes small">
-          <p class="overline">Changes since version {draft.template?.latest_version}</p>
+          <p class="overline">Changes since version {versionBefore}</p>
           <ul>
             {#each changes.steps_added as step (step.id)}<li>Step added: {step.label}</li>{/each}
             {#each changes.steps_removed as step (step.id)}<li>Step removed: {step.label}</li>{/each}
@@ -283,7 +288,7 @@
           </ul>
         </div>
       {:else}
-        <p class="small muted">Nothing changed since version {draft.template?.latest_version}.</p>
+        <p class="small muted">Nothing changed since version {versionBefore}.</p>
       {/if}
     {/if}
     <div class="field">
