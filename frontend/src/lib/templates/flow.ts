@@ -24,7 +24,7 @@ export interface Span {
 
 /** A block as it was measured, with everything on its page in one column. */
 export interface ItemSize extends Span {
-  /** Its table, if it prints one with rows: where the table starts, where its header row ends and where each row ends. */
+  /** Its table, if it prints rows (the block's own, not one inside columns): where the table starts, where its header row ends and where each row ends. */
   table?: { top: number; head: number; rows: number[] };
   /** Its text, if it prints one that can be divided: each paragraph, heading and list item, in order. */
   pieces?: Span[];
@@ -117,23 +117,28 @@ interface Unit {
   head: number;
 }
 
-function unitsOf(page: Page, size: PageSize): Unit[] {
-  return page.items.flatMap((placed, item): Unit[] => {
+// A page's units, or null when its sizes were taken with other rows in a table than it
+// has now: they are another page's sizes then.
+function unitsOf(page: Page, size: PageSize): Unit[] | null {
+  const units: Unit[] = [];
+  for (const [item, placed] of page.items.entries()) {
     const { block } = placed;
     const measured = size.items[item];
     const rows = gridOf(block)?.rows.length ?? 0;
     const { table } = measured;
-    if (table && rows > 1 && table.rows.length === rows) {
-      // The first row has the caption or the question and the header row with it.
-      return table.rows.map((bottom, part) => ({ item, part, bottom: part === rows - 1 ? measured.bottom : bottom, title: false, head: part ? table.head - table.top : 0 }));
-    }
+    if ((table?.rows.length ?? 0) !== rows) return null;
     const text = textOf(block);
     const parts = measured.pieces ?? [];
-    if (text && parts.length > 1 && parts.length === pieceCount(text) && measured.bottom - measured.top > size.room) {
-      return parts.map((piece, part) => ({ item, part, bottom: part === parts.length - 1 ? measured.bottom : piece.bottom, title: false, head: 0 }));
+    if (table && rows > 1) {
+      // The first row has the caption or the question and the header row with it.
+      table.rows.forEach((bottom, part) => units.push({ item, part, bottom: part === rows - 1 ? measured.bottom : bottom, title: false, head: part ? table.head - table.top : 0 }));
+    } else if (text && parts.length > 1 && parts.length === pieceCount(text) && measured.bottom - measured.top > size.room) {
+      parts.forEach((piece, part) => units.push({ item, part, bottom: part === parts.length - 1 ? measured.bottom : piece.bottom, title: false, head: 0 }));
+    } else {
+      units.push({ item, part: 0, bottom: measured.bottom, title: block.kind === "section" || block.kind === "heading", head: 0 });
     }
-    return [{ item, part: 0, bottom: measured.bottom, title: block.kind === "section" || block.kind === "heading", head: 0 }];
-  });
+  }
+  return units;
 }
 
 // Which units each page gets. A page that starts further down the column starts where
@@ -176,11 +181,11 @@ export function flow(paged: Paged, sizes: (PageSize | null | undefined)[] = []):
   const pages: FlowPage[] = [];
   paged.pages.forEach((page, p) => {
     const size = sizes[p];
-    if (!size || !(size.room > 0) || size.items.length !== page.items.length) {
+    const units = size && size.room > 0 && size.items.length === page.items.length ? unitsOf(page, size) : null;
+    if (!size || !units) {
       pages.push({ ...page, items: page.items.map((placed) => ({ ...placed, key: placed.block.id })), continued: false, over: false });
       return;
     }
-    const units = unitsOf(page, size);
     cut(units, size.room).forEach(({ from, to, over }, n) => {
       const items: FlowItem[] = [];
       for (let u = from; u < to; ) {

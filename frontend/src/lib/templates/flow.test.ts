@@ -263,12 +263,15 @@ describe("flowing onto further pages", () => {
     const paged = paginate([text("a"), text("b"), section("s", [text("c"), text("d")], { newPage: true })]);
     // One block too few on the first page, no room on the second.
     expect(shape(flow(paged, [column(100, [150]), column(0, [10, 60, 60])]))).toEqual([["a", "b"], ["s", "c", "d"]]);
-    // A table measured with other rows than it has is a block like any other.
-    const rows = column(100, [150]);
-    rows.items[0] = withRows(rows.items[0], Array(13).fill(10));
-    const flowed = flow(paginate([table("disks", 4)]), [rows]);
-    expect(shape(flowed)).toEqual([["disks"]]);
-    expect(flowed.pages[0].over).toBe(true);
+    // A table measured with other rows than it has now, with none, or where there is no table.
+    const rows = column(100, [20, 150, 20]);
+    rows.items[1] = withRows(rows.items[1], Array(13).fill(10));
+    for (const blocks of [[text("a"), table("disks", 4), text("b")], [text("a"), table("disks", 0), text("b")], [text("a"), image("i"), text("b")]]) {
+      const flowed = flow(paginate(blocks), [rows]);
+      expect(flowed.pages.map((page) => page.items.length)).toEqual([3]);
+      expect(flowed.pages[0].over).toBe(false);
+    }
+    expect(shape(flow(paginate([text("a"), table("disks", 4), text("b")]), [column(100, [20, 150, 20])]))).toEqual([["a", "disks", "b"]]);
   });
 });
 
