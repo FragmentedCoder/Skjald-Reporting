@@ -138,6 +138,8 @@
   }
 
   function finalize(p: number, event: CustomEvent<DndEvent<Entry>>) {
+    // The page as it was while this was dragged: with the drag over, it may be drawn anew.
+    const before = (drawn.pages[p]?.items ?? []).map((placed) => placed.key);
     const { [p]: _done, ...rest } = dragging;
     dragging = rest;
     hooks.again();
@@ -147,7 +149,6 @@
     const k = items.findIndex((e) => e.id === event.detail.info.id);
     // The page it left, or dropped back where it was: nothing to do here.
     if (k < 0 || !onplace) return;
-    const before = (drawn.pages[p]?.items ?? []).map((placed) => placed.key);
     if (items.length === before.length && items.every((e, i) => e.id === before[i])) return;
     const dropped = items[k];
     const prev = items[k - 1] as OnPage | undefined;
