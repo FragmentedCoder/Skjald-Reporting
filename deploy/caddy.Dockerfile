@@ -14,7 +14,7 @@ RUN npm run build
 # keeps watch. Go checks every module against its checksum database. The version here
 # is the Caddy that runs: the image further down only gives it Alpine to run on, so
 # when that image's tag is moved, this one moves with it.
-FROM golang:1.27.4-alpine AS caddy
+FROM golang:1.27.5-alpine AS caddy
 RUN go install github.com/caddyserver/xcaddy/cmd/xcaddy@v0.4.7 \
  && xcaddy build v2.11.9 --output /usr/bin/caddy \
       --with github.com/caddy-dns/cloudflare@v0.2.4 \
